@@ -9,7 +9,7 @@
  */
 
 $GLOBALS['TL_LANG']['tl_backupdb']['download']      = 'Download MySQL-Backup';
-$GLOBALS['TL_LANG']['tl_backupdb']['create']        = 'Backup erstellen und herunterladen';
+$GLOBALS['TL_LANG']['tl_backupdb']['create']        = 'Datenbank-Backup erstellen und herunterladen';
 $GLOBALS['TL_LANG']['tl_backupdb']['database']      = 'Datenbank';
 $GLOBALS['TL_LANG']['tl_backupdb']['backupdesc']    = 'Die Datensicherung ist geeignet zur späteren Wiederherstellung der Installation.';
 $GLOBALS['TL_LANG']['tl_backupdb']['backuplast']    = 'Letzter Backup-Download am';

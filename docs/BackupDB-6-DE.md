@@ -28,7 +28,7 @@ Die eigentliche Sicherung erledigt der **Backup-Manager von Contao**. Die Erweit
 | Einstellungen in der `localconfig.php` | Einstellungen in `var/backupdb/settings.json` (werden einmalig automatisch übernommen) |
 | Zeitsteuerung mit einer Cron-Erweiterung | Zeitsteuerung im Backend, läuft über den Contao-Cron |
 | URL-Aufruf immer möglich, Schutz durch einen Aufrufparameter | URL-Aufruf **standardmäßig aus**, geschützt durch ein geheimes Token |
-| Mail mit unverschlüsseltem Backup | Mail mit **passwortgeschütztem ZIP**, ohne Passwort im Anhang |
+| Mail mit unverschlüsseltem Backup | Mail mit **passwortgeschütztem ZIP**, ohne Passwort kein Anhang |
 | `restoreSymlinks.php` im ZIP | entfällt, die Standard-Symlinks stellt Contao selbst wieder her (siehe Abschnitt 9) |
 | Website-Template für die Frontend-Ausgabe | entfällt |
 | Aufbewahrung der Backups durch eigenen Zähler | Aufbewahrung durch die Contao-Einstellung `contao.backup` |
@@ -41,7 +41,7 @@ Wer bisher die Cron-Erweiterung oder den Aufrufparameter (`?variable`) benutzt h
 
 Im Contao-Manager nach **`Datenbanksicherung`** suchen und installieren.
 
-Alternativ folgende Zeile in die composer.json eintragen:
+Alternativ folgenden Befehl ausführen:
 
 ```bash
 composer require do-while/contao-backupdb-bundle
@@ -54,9 +54,9 @@ Voraussetzung ist PHP 8.4 mit Contao 6. Für das verschlüsselte ZIP wird die PH
 
 ## 4. Die Seite „Backup Datenbank"
 
-### Backup erstellen und herunterladen
+### Datenbank-Backup erstellen und herunterladen
 
-Der Button **Backup erstellen und herunterladen** sichert die Datenbank und liefert die Datei sofort als Download aus. Die Datei bleibt außerdem im Verzeichnis `var/backups` liegen.
+Der Button **Datenbank-Backup erstellen und herunterladen** sichert die Datenbank und liefert die Datei sofort als Download aus. Die Datei bleibt außerdem im Verzeichnis `var/backups` liegen.
 
 Ist ein ZIP-Passwort eingerichtet (siehe Abschnitt 9), gibt es daneben den Button **Als verschlüsseltes ZIP herunterladen**. Er erstellt ein neues Backup und liefert es als passwortgeschütztes ZIP. Ob Konfigurationsdateien mit ins ZIP kommen, bestimmt die Einstellung **ZIP mit Konfigurationsdateien speichern** (siehe Abschnitt 9). Ein ZIP mit Konfigurationsdateien wird zum Backup **gespeichert**.
 
@@ -236,7 +236,7 @@ Im Betreff der Mail und in der Kopfzeile des Backups steht der Name der Website.
 
 ### Gespeicherte ZIPs
 
-ZIPs mit Konfigurationsdateien werden im Verzeichnis `var/backupdb/archives/` gespeichert, mit dem Namen des Backups (`backup__….zip`). In der Liste der Backups erscheint dafür der Button **als ZIP**. Die Aufbewahrung folgt dem Backup: Löscht Contao ein Backup (siehe Abschnitt 6), wird das zugehörige ZIP mitgelöscht.
+ZIPs mit Konfigurationsdateien werden im Verzeichnis `var/backupdb/archives/` gespeichert, mit dem Namen des Backups (`backup__….zip`). In der Liste der Backups erscheint dafür der ZIP-Button. Die Aufbewahrung folgt dem Backup: Löscht Contao ein Backup (siehe Abschnitt 6), wird das zugehörige ZIP mitgelöscht.
 
 Ein AutoBackup-Mail-Anhang nutzt dieses gespeicherte ZIP. Ist die Einstellung aus, besteht der Anhang nur aus dem Datenbank-Backup und wird nicht dauerhaft gespeichert.
 

@@ -1,4 +1,4 @@
-# BackupDB for Contao 6 (EN)
+# BackupDB for Contao 6
 
 Back up the Contao database with one click, on a schedule, or via URL call.
 The extension appears in the back end under **System → Backup Datenbank**.
@@ -24,7 +24,7 @@ The actual backup is done by the **Contao backup manager**. The extension is the
 | Version 2.x | Version 3.0 |
 |---|---|
 | Backup as `.sql`, optionally ZIP | Backup as `.sql.gz` (compressed), created by the Contao backup manager |
-| Files in the `files/` folder | Files in `var/backups/` (not publicly accessible) |
+| Backup files in the `files/` folder | Backup files in `var/backups/` (not publicly accessible) |
 | Settings in `localconfig.php` | Settings in `var/backupdb/settings.json` (migrated automatically once) |
 | Schedule with a cron extension | Schedule in the back end, runs via the Contao cron |
 | URL call always possible, protected by a call parameter | URL call **off by default**, protected by a secret token |
@@ -39,25 +39,24 @@ If you used the cron extension or the call parameter (`?variable`) so far, you h
 
 ## 3. Installation
 
+Search for **`Datenbanksicherung`** in the Contao Manager and install it.
+
+Alternatively run the following command:
+
 ```bash
 composer require do-while/contao-backupdb-bundle
 ```
 
 Requirements are PHP 8.4 and Contao 6. The PHP extension `zip` is recommended for the encrypted ZIP; without it everything else works, but there is no ZIP attachment and no ZIP download. Composer also installs `contao/manager-plugin`.
 
-Then update the database and clear the cache with the Contao Manager or on the console. If the icon of the page is missing:
-
-```bash
-php vendor/bin/contao-console assets:install
-```
 
 ---
 
 ## 4. The page "Backup Datenbank"
 
-### Create and download a backup
+### Create and download a database backup
 
-The button **Create backup and download** backs up the database and delivers the file as a download at once. The file also stays in the directory `var/backups`.
+The button **Create database backup and download** backs up the database and delivers the file as a download at once. The file also stays in the directory `var/backups`.
 
 If a ZIP password is set up (see section 9), there is also the button **Download as encrypted ZIP**. It creates a new backup and delivers it as a password protected ZIP. Whether configuration files go into the ZIP is decided by the setting **Save ZIP with configuration files** (see section 9). A ZIP with configuration files is **stored** with the backup.
 
@@ -93,20 +92,24 @@ php vendor/bin/contao-console contao:backup:restore backup__20261206124813.sql.g
 
 The command only restores backups that Contao created itself. For other files, for example older `.sql` backups from version 2.x, you have to use the option `--force` (after unpacking and placing the file in `var/backups`).
 
-A backup can also be restored with the Contao Manager.
+After the restore you have to run a database migration to create the tables that are not included in the backup.
+
+```
+php vendor/bin/contao-console contao:migrate
+```
 
 ---
 
 ## 5. Settings
 
-The settings are in the collapsible section **Settings**. Contao remembers whether it is open or closed.
+The settings are in the collapsible section **Settings**.
 
 ### Blacklist
 
 Comma-separated list of tables that are **not** backed up. Neither structure nor data of these tables end up in the backup. Example:
 
 ```
-tl_log, tl_search, tl_search_index
+tl_log, tl_search, tl_search_index, tl_search_term, tl_undo, tl_version
 ```
 
 If the field is empty, the Contao default applies (`contao.backup.ignore_tables`, preset with e.g. `tl_log`, `tl_search`, `tl_search_index`).
@@ -177,7 +180,7 @@ Contao allows several simultaneous runs. Each job records its start in the datab
 
 ## 8. URL call (optional)
 
-There is a URL call for external cron services. It is **switched off by default** (the URL answers with 404).
+There is a URL call for external cron services. It is **switched off by default** (the URL answers with **404 (Not found)**).
 
 1. In the settings tick **Allow URL call** and save.
 2. In the section **AutoBackup** the URL with a secret token appears:
@@ -186,9 +189,9 @@ There is a URL call for external cron services. It is **switched off by default*
 https://domain.tld/BackupDB/autobackup?token=…
 ```
 
-* A wrong token returns **403**.
-* At least 60 seconds must pass between two calls, otherwise **429**.
-* If a backup is already running, **423** is returned.
+* A wrong token returns **403 (Forbidden)**.
+* At least 60 seconds must pass between two calls, otherwise **429 (Too Many Requests)**.
+* If a backup is already running, **423 (Locked)** is returned.
 * The checkbox **Generate new token** renews the token on save. The old URL becomes invalid.
 
 The token is part of the URL and therefore appears in server logs. Treat it like a password.
@@ -213,11 +216,11 @@ The backup is attached only as an **AES-256 encrypted ZIP**. You set the passwor
 BACKUPDB_ZIP_PASSWORD="your-long-random-password"
 ```
 
-Clear the cache afterwards. The password is deliberately **not** in the back end. Give it to the recipient by another route than the mail, for example by word of mouth or a password manager.
+Clear the cache afterwards. The password is deliberately **not** in the back end. Give it to your recipient by another route than the mail, for example by word of mouth or a password manager.
 
 The password should be at least **12 characters** long and random. If it is shorter, a red warning appears in the back end (the ZIP is still created).
 
-Without a password **no backup is attached**. The mail then contains the notification only, and a hint appears in the back end. The same applies if the server does not have the PHP extension `zip`.
+Without a password **no backup is attached**. The mail then contains the notification only, and a hint appears in the back end. The same applies if the server does not have the PHP extension `zip` installed.
 
 The ZIP contains:
 
@@ -229,13 +232,13 @@ The ZIP contains:
 
 ### Website name in the mail
 
-The subject of the mail and the header of the backup contain the name of the website. A cron run has no browser request, so the domain of the root page is used (the default root page first, then by sorting). If no root page has a domain, the name of the project folder is used. It is best to enter a domain in the root page.
+The subject of the mail and the header of the backup contain the name of the website. A cron run has no browser request, so the domain of the root page is used (the default root page first, then by sorting). If no root page has a domain, the name of the project folder is used. It is best to enter a domain in the root page. With several root pages it is the first root page that has the fallback option set.
 
 ### Stored ZIPs
 
-ZIPs with configuration files are stored in the directory `var/backupdb/archives/`, named like the backup (`backup__….zip`). The list of backups shows the button **as ZIP** for them. Retention follows the backup: when Contao deletes a backup (see section 6), the matching ZIP is deleted too.
+ZIPs with configuration files are stored in the directory `var/backupdb/archives/`, named like the backup (`backup__….zip`). The list of backups shows the ZIP button for them. Retention follows the backup: when Contao deletes a backup (see section 6), the matching ZIP is deleted too.
 
-An AutoBackup mail attachment uses this stored ZIP. If the setting is off, the attachment consists of the backup only and is not stored permanently.
+An AutoBackup mail attachment uses this stored ZIP. If the setting is off, the attachment consists of the database backup only and is not stored permanently.
 
 ### Symlinks
 
@@ -286,7 +289,7 @@ All these directories are outside the public web directory.
 ## 11. Upgrading from version 2.x
 
 * The settings from `localconfig.php` are migrated automatically to `var/backupdb/settings.json` on the first call. After that you can remove the old entries (`backupdb_*`) from `localconfig.php`.
-* The cron extension is no longer needed. Set the schedule under **Settings** and make sure that `contao:cron` runs every minute.
+* The cron extension is no longer needed for the backup. Set the schedule under **Settings** and make sure that `contao:cron` runs every minute.
 * External calls of the URL `/BackupDB/autobackup?variable` no longer work. Switch on the URL call and enter the new URL with token.
 * Old backups in the folder `files/` stay there. The extension no longer uses them. Move or delete them by hand.
 * The website template for the front end no longer exists.

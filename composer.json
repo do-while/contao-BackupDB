@@ -12,13 +12,16 @@
     }],
     "support": {
         "issues": "https://github.com/do-while/contao-BackupDB/issues",
-        "wiki": "https://github.com/do-while/contao-BackupDB/wiki",
         "source": "https://github.com/do-while/contao-BackupDB"
     },
     "require": {
         "php": "^8.4",
         "contao/core-bundle": "^6.0",
+        "contao/manager-plugin": "^2.0",
         "symfony/routing": "^7.4 || ^8.0"
+    },
+    "suggest": {
+        "ext-zip": "Required for the password protected (AES-256) ZIP download and mail attachment"
     },
     "autoload": {
         "psr-4": {
@@ -28,9 +31,6 @@
             "contao/"
         ],
         "exclude-from-classmap": [
-            "contao/cache/",
-            "contao/config/",
-            "contao/dca/",
             "contao/languages/",
             "contao/templates/"
         ]

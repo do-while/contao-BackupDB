@@ -9,15 +9,15 @@ ___
 
 
 Deutsches Handbuch siehe<br>
-[BackupDB für Contao 5](https://github.com/do-while/contao-BackupDB/wiki/BackupDB-f%C3%BCr-Contao-6-(DE))
+[BackupDB für Contao 6](docs/BackupDB-6-DE.md)
 
 
 English Manual see<br>
-[BackupDB for Contao 5](https://github.com/do-while/contao-BackupDB/wiki/BackupDB-for-Contao-6-(EN))
+[BackupDB for Contao 6](docs/BackupDB-6-EN.md)
 
 
 **Version:**<br>
-* 3.0 - 2026-12-06<br>1) Umarbeitung für Contao 6.x<br>2) Entfernung des Website-Template-Bereichs
+* 3.0 - 2026-12-06<br>1) Umarbeitung für Contao 6.x, neue Backend-Seite<br>2) Backups über den Contao-Backup-Manager (.sql.gz in var/backups)<br>3) Zeitsteuerung über den Contao-Cron<br>4) URL-Aufruf abgesichert (Token, standardmäßig aus)<br>5) Mailanhang nur als passwortgeschütztes ZIP (BACKUPDB_ZIP_PASSWORD), optional mit Konfigurationsdateien<br>6) Einstellungen in var/backupdb/settings.json statt in der localconfig.php<br>7) Entfernung des Website-Template-Bereichs
 * 2.1 - 2025-03-23<br>1) Anpassungen für Contao >= 5.4 (Routing)
 * 2.0 - 2024-05-20<br>1) Freigabe ab Contao 5.3
 * 1.6 - 2024-03-23<br>1) doctrine-Schema_filter werden beachtet<br>2) Sicherung ergänzt um config.yml und parameters.yml 

@@ -11,6 +11,7 @@
 namespace Softleister\BackupDbBundle\Controller;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -34,12 +35,15 @@ class BackupDbController
 
 
     #[Route("/autobackup", name:"autobackup")]
-    public function autoBackupAction(): Response
+    public function autoBackupAction( Request $request ): Response
     {
         $this->framework->initialize( );
 
         $controller = new \Softleister\BackupDB\AutoBackupDb( );
 
-        return $controller->run( );
+        $response = $controller->run( $request );
+        $response->headers->set( 'Cache-Control', 'no-store, private' );
+
+        return $response;
     }
 }

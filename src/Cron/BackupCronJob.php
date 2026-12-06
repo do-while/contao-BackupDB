@@ -16,6 +16,7 @@ use Contao\CoreBundle\Exception\CronExecutionSkippedException;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use DateTimeImmutable;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Softleister\BackupDbBundle\Service\BackupSchedule;
 use Softleister\BackupDbBundle\Service\BackupService;
 use Softleister\BackupDbBundle\Service\BackupSettings;
@@ -70,6 +71,10 @@ class BackupCronJob
         $this->framework->initialize( );
 
         $response = ( new \Softleister\BackupDB\AutoBackupDb( ) )->execute( 'Saved by Contao cron' );
+
+        if( $response->getStatusCode( ) === Response::HTTP_LOCKED ) {
+            throw new CronExecutionSkippedException( );         // ein anderes Backup läuft noch
+        }
 
         if( $response->getStatusCode( ) >= 400 ) {
             throw new RuntimeException( strip_tags( str_replace( '<br>', ' ', (string)$response->getContent( ) ) ) );

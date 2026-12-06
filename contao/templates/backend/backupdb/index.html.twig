@@ -12,6 +12,14 @@
     .backupdb .tl_checkbox_single_container input { margin-right: 8px; }
     .backupdb .backupdb-list { padding-left: 18px; }
     .backupdb .tl_submit.backupdb-primary { background: var(--orange, #f47c00); border-color: var(--orange, #f47c00); color: #fff; display: inline-flex; align-items: center; gap: 14px; height: auto; min-height: 0; line-height: 1.2; padding: 10px 22px; font-size: 1.15em; }
+    .backupdb .backupdb-create .tl_submit_container { display: flex; flex-wrap: wrap; gap: 16px 32px; }
+    .backupdb .backupdb-create .tl_submit_container .tl_submit { margin: 0; flex: 1 1 340px; max-width: 100%; justify-content: center; }
+    .backupdb .backupdb-tablewrap { overflow-x: auto; }
+    .backupdb .backupdb-tablewrap td.name { overflow-wrap: anywhere; min-width: 8em; }
+    .backupdb .backupdb-tablewrap td.actions { white-space: normal; }
+    .backupdb .backupdb-tablewrap td.actions .actions-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .backupdb .tl_submit.backupdb-icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; padding: 6px 0; }
+    .backupdb .backupdb-icon i { display: block; width: 20px; height: 20px; background: currentColor; -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat; }
     .backupdb .tl_submit.backupdb-primary img { width: 64px; height: 64px; filter: brightness(0) invert(1); }
 </style>
 <div class="backupdb">
@@ -35,6 +43,9 @@
         </div>
         <div class="tl_submit_container">
             <button type="submit" class="tl_submit backupdb-primary"><img src="{{ asset('bundles/softleisterbackupdb/iconBackup.svg') }}" alt="">{{ 'tl_backupdb.create'|trans }}</button>
+            {% if zipavailable %}
+                <button type="submit" name="zip" value="1" class="tl_submit backupdb-primary"><img src="{{ asset('bundles/softleisterbackupdb/iconZip.svg') }}" alt="">{{ 'tl_backupdb.createzip'|trans }}</button>
+            {% endif %}
         </div>
     </form>
 
@@ -48,6 +59,7 @@
             <div class="tl_formbody_edit backupdb-list">
                 <input type="hidden" name="FORM_SUBMIT" value="backupdb_download">
                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                <div class="backupdb-tablewrap">
                 <table class="with-border with-padding">
                     <thead>
                     <tr>
@@ -60,14 +72,18 @@
                     <tbody>
                     {% for backup in backups %}
                         <tr class="hover-row">
-                            <td class="nw">{{ backup.name }}</td>
+                            <td class="name">{{ backup.name }}</td>
                             <td class="nw">{{ backup.date }}</td>
                             <td class="nw">{{ backup.size }}</td>
-                            <td><button type="submit" name="backup" value="{{ backup.name }}" class="tl_submit">{{ 'tl_backupdb.listdownload'|trans }}</button></td>
+                            <td class="actions"><div class="actions-row">
+                                <button type="submit" name="backup" value="{{ backup.name }}" class="tl_submit backupdb-icon" title="{{ 'tl_backupdb.listdownload'|trans }}" aria-label="{{ 'tl_backupdb.listdownload'|trans }}"><i style="--icon: url('{{ asset('bundles/softleisterbackupdb/iconDownload.svg') }}')"></i></button>
+                                {% if backup.zip %}<button type="submit" name="backup_zip" value="{{ backup.name }}" class="tl_submit backupdb-icon" title="{{ 'tl_backupdb.listzip'|trans }}" aria-label="{{ 'tl_backupdb.listzip'|trans }}"><i style="--icon: url('{{ asset('bundles/softleisterbackupdb/iconZip.svg') }}')"></i></button>{% endif %}
+                            </div></td>
                         </tr>
                     {% endfor %}
                     </tbody>
                 </table>
+                </div>
                 <p class="tl_help tl_tip">{{ 'tl_backupdb.listhint'|trans }}</p>
             </div>
         </form>
@@ -76,12 +92,25 @@
     {# --- AutoBackup --- #}
     <h2 class="sub_headline">{{ 'tl_backupdb.autohead'|trans }}</h2>
 
+    {% if zipproblem %}
+        <p class="tl_error">{{ ('tl_backupdb.zip_' ~ (zipproblem == 'password' ? 'password' : 'extension'))|trans }}</p>
+    {% endif %}
+
+    {% if zipweak %}
+        <p class="tl_error">{{ 'tl_backupdb.zip_weak'|trans }}</p>
+    {% endif %}
+
     {% if nocron %}
         <p class="tl_error">{{ 'tl_backupdb.nocron'|trans }}</p>
     {% endif %}
 
     <div class="tl_tbox">
-        <p>{{ 'tl_backupdb.autoinfo'|trans }}: <strong><a href="{{ autourl }}" target="_blank" rel="noopener">{{ autourl }}</a></strong></p>
+        {% if autourl %}
+            <p>{{ 'tl_backupdb.autoinfo'|trans }}: <strong>{{ autourl }}</strong></p>
+        {% else %}
+            <p>{{ 'tl_backupdb.urloff'|trans }}</p>
+        {% endif %}
+        <p>{{ 'tl_backupdb.cronnow'|trans }}: <strong>{% if settings.cron == 'daily' %}{{ 'tl_backupdb.cron_daily'|trans }}, {{ settings.cron_time }}{% elseif settings.cron == 'weekly' %}{{ 'tl_backupdb.cron_weekly'|trans }}, {{ ('tl_backupdb.weekday_' ~ settings.cron_weekday)|trans }}, {{ settings.cron_time }}{% else %}{{ 'tl_backupdb.cron_off'|trans }}{% endif %}</strong></p>
         <p>{{ 'tl_backupdb.cronlast'|trans }}: <strong>{{ lastcron }}</strong></p>
     </div>
 
@@ -122,9 +151,18 @@
                     <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.blacklist_help'|trans|raw }}</p>
                 </div>
                 <div class="widget w50 clr">
-                    <h3><label for="ctrl_var">{{ 'tl_backupdb.var_label'|trans }}</label></h3>
-                    <input type="text" name="var" id="ctrl_var" class="tl_text" maxlength="128" value="{{ settings.var }}">
-                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.var_help'|trans }}</p>
+                    <div class="tl_checkbox_single_container">
+                        <input type="checkbox" name="url_enabled" id="ctrl_url_enabled" class="tl_checkbox" value="1"{{ settings.url_enabled ? ' checked' : '' }}>
+                        <label for="ctrl_url_enabled">{{ 'tl_backupdb.url_enabled_label'|trans }}</label>
+                    </div>
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.url_enabled_help'|trans }}</p>
+                </div>
+                <div class="widget w50">
+                    <div class="tl_checkbox_single_container">
+                        <input type="checkbox" name="url_newtoken" id="ctrl_url_newtoken" class="tl_checkbox" value="1">
+                        <label for="ctrl_url_newtoken">{{ 'tl_backupdb.url_newtoken_label'|trans }}</label>
+                    </div>
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.url_newtoken_help'|trans }}</p>
                 </div>
                 <div class="widget w50 clr">
                     <div class="tl_checkbox_single_container">
@@ -133,12 +171,19 @@
                     </div>
                     <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.sendmail_help'|trans }}</p>
                 </div>
-                <div class="widget w50">
+                <div class="widget w50 clr">
                     <div class="tl_checkbox_single_container">
                         <input type="checkbox" name="attmail" id="ctrl_attmail" class="tl_checkbox" value="1"{{ settings.attmail ? ' checked' : '' }}>
                         <label for="ctrl_attmail">{{ 'tl_backupdb.attmail_label'|trans }}</label>
                     </div>
                     <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.attmail_help'|trans }}</p>
+                </div>
+                <div class="widget w50">
+                    <div class="tl_checkbox_single_container">
+                        <input type="checkbox" name="zip_config" id="ctrl_zip_config" class="tl_checkbox" value="1"{{ settings.zip_config ? ' checked' : '' }}>
+                        <label for="ctrl_zip_config">{{ 'tl_backupdb.zipconfig_label'|trans }}</label>
+                    </div>
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.zipconfig_help'|trans }}</p>
                 </div>
             </div>
             </fieldset>

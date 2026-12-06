@@ -13,13 +13,17 @@ namespace Softleister\BackupDbBundle\Controller\Backend;
 use Contao\Config;
 use Contao\CoreBundle\Controller\Backend\AbstractBackendController;
 use Contao\CoreBundle\Cron\Cron;
+use Contao\CoreBundle\Doctrine\Backup\Backup;
 use Contao\CoreBundle\Doctrine\Backup\BackupManagerException;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Softleister\BackupDbBundle\Service\BackupService;
 use Softleister\BackupDbBundle\Service\BackupSettings;
+use Softleister\BackupDbBundle\Service\BackupZip;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -38,6 +42,7 @@ class BackupDbBackendController extends AbstractBackendController
 
     public function __construct( private readonly BackupService $service,
                                  private readonly BackupSettings $settings,
+                                 private readonly BackupZip $zip,
                                  private readonly Connection $connection,
                                  private readonly TranslatorInterface $translator,
                                  #[Autowire( service: 'contao.cron' )] private readonly Cron $cron )
@@ -61,11 +66,13 @@ class BackupDbBackendController extends AbstractBackendController
             return $this->handlePost( $request ) ?? $this->redirectToRoute( 'softleister_backupdb' );
         }
 
-        $var     = $this->settings->get( 'var' );
         $flashes = $request->getSession( )->getFlashBag( );
 
         return $this->render( '@Contao/backend/backupdb/index.html.twig',
                               [
+                                  'zipavailable' => $this->zip->getProblem( ) === null,
+                                  'zipweak'  => ( $this->settings->get( 'attmail' ) || $this->settings->get( 'zip_config' ) ) && $this->zip->isPasswordWeak( ),
+                                  'zipproblem' => $this->settings->get( 'attmail' ) ? $this->zip->getProblem( ) : null,
                                   'nocron'   => $this->settings->get( 'cron' ) !== 'off' && !$this->cron->hasMinutelyCliCron( ),
                                   'settingsopen' => $this->getFieldsetState( 'settings' ),
                                   'confirm'  => $flashes->get( 'backupdb.confirm' ),
@@ -75,7 +82,7 @@ class BackupDbBackendController extends AbstractBackendController
                                   'database' => $this->connection->getParams( )['dbname'] ?? '',
                                   'lastrun'  => $this->service->getLastRun( 'run' ),
                                   'lastcron' => $this->service->getLastRun( 'cron' ),
-                                  'autourl'  => $request->getSchemeAndHttpHost( ) . '/BackupDB/autobackup' . ($var === '' ? '' : '?' . $var),
+                                  'autourl'  => $this->settings->get( 'url_enabled' ) ? $request->getSchemeAndHttpHost( ) . '/BackupDB/autobackup?token=' . $this->settings->get( 'url_token' ) : '',
                                   'backups'  => $this->getBackupList( ),
                                   'settings' => $this->settings->all( ),
                               ] );
@@ -93,6 +100,13 @@ class BackupDbBackendController extends AbstractBackendController
                     $backup = $this->service->createBackup( );
                     $this->service->setLastRun( 'run' );
 
+                    if( $request->request->has( 'zip' ) ) {
+                        $response = $this->createZipResponse( $backup, (bool)$this->settings->get( 'zip_config' ) );
+                        $this->zip->cleanupArchives( array_map( static fn( $b ) => $b->getFilename( ), $this->service->listBackups( ) ) );
+
+                        return $response;
+                    }
+
                     return $this->service->createDownloadResponse( $backup );
                 }
                 catch( BackupManagerException $e ) {
@@ -101,11 +115,16 @@ class BackupDbBackendController extends AbstractBackendController
                 break;
 
             case 'backupdb_download':
-                $backup = $this->service->getBackup( $request->request->getString( 'backup' ) );
+                $asZip  = $request->request->has( 'backup_zip' );
+                $backup = $this->service->getBackup( $request->request->getString( $asZip ? 'backup_zip' : 'backup' ) );
 
                 if( $backup === null ) {
                     $this->addFlash( 'backupdb.error', $this->trans( 'tl_backupdb.notfound' ) );
                     break;
+                }
+
+                if( $asZip ) {
+                    return $this->createArchiveResponse( $backup );
                 }
 
                 return $this->service->createDownloadResponse( $backup );
@@ -113,9 +132,11 @@ class BackupDbBackendController extends AbstractBackendController
             case 'backupdb_settings':
                 $this->settings->save( [
                                            'blacklist' => $request->request->getString( 'blacklist' ),
-                                           'var'       => $request->request->getString( 'var' ),
+                                           'url_enabled' => $request->request->getBoolean( 'url_enabled' ),
+                                           'url_token'   => $request->request->getBoolean( 'url_newtoken' ) ? '' : $this->settings->get( 'url_token' ),
                                            'sendmail'  => $request->request->getBoolean( 'sendmail' ),
                                            'attmail'   => $request->request->getBoolean( 'attmail' ),
+                                           'zip_config' => $request->request->getBoolean( 'zip_config' ),
                                            'cron'         => $request->request->getString( 'cron' ),
                                            'cron_time'    => $request->request->getString( 'cron_time' ),
                                            'cron_weekday' => $request->request->getInt( 'cron_weekday' ),
@@ -125,6 +146,51 @@ class BackupDbBackendController extends AbstractBackendController
         }
 
         return null;
+    }
+
+
+    //-------------------------
+    //  Download des neuen Backups als passwortgeschütztes ZIP (Antwort oder null bei Fehler)
+    //-------------------------
+    private function createZipResponse( Backup $backup, bool $withConfig ): ?Response
+    {
+        try {
+            $extra = $withConfig ? $this->zip->getConfigFiles( ) : [ ];
+            $path  = $this->zip->create( $this->service->getFilePath( $backup ), $extra, $withConfig );
+        }
+        catch( \Throwable $e ) {
+            $this->addFlash( 'backupdb.error', $this->trans( 'tl_backupdb.zipfailed' ) . ' ' . $e->getMessage( ) );
+
+            return null;
+        }
+
+        $response = new BinaryFileResponse( $path );
+        $response->setContentDisposition( HeaderUtils::DISPOSITION_ATTACHMENT, basename( $path ) );
+        $response->headers->set( 'Cache-Control', 'private, no-store' );
+        $response->deleteFileAfterSend( !$withConfig );                      // ZIPs mit Zusatzdateien bleiben gespeichert
+
+        return $response;
+    }
+
+
+    //-------------------------
+    //  Download des gespeicherten ZIPs zu einem Backup
+    //-------------------------
+    private function createArchiveResponse( Backup $backup ): ?Response
+    {
+        $path = $this->zip->getArchive( $backup->getFilename( ) );
+
+        if( $path === null ) {
+            $this->addFlash( 'backupdb.error', $this->trans( 'tl_backupdb.notfound' ) );
+
+            return null;
+        }
+
+        $response = new BinaryFileResponse( $path );
+        $response->setContentDisposition( HeaderUtils::DISPOSITION_ATTACHMENT, basename( $path ) );
+        $response->headers->set( 'Cache-Control', 'private, no-store' );
+
+        return $response;
     }
 
 
@@ -167,6 +233,7 @@ class BackupDbBackendController extends AbstractBackendController
                 'name' => $backup->getFilename( ),
                 'date' => DateTimeImmutable::createFromInterface( $backup->getCreatedAt( ) )->setTimezone( $zone )->format( $format ),
                 'size' => $this->formatSize( $backup->getSize( ) ),
+                'zip'  => $this->zip->getArchive( $backup->getFilename( ) ) !== null,
             ];
         }
 

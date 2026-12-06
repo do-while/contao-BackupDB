@@ -27,3 +27,11 @@ services:
             - '@Softleister\BackupDbBundle\Service\BackupSettings'
             - '%kernel.project_dir%'
         public: true
+
+    Softleister\BackupDbBundle\Service\BackupZip:
+        arguments:
+            - '%env(default::BACKUPDB_ZIP_PASSWORD)%'
+            - '%kernel.project_dir%/var/backupdb/tmp'
+            - '%kernel.project_dir%'
+            - '%kernel.project_dir%/var/backupdb/archives'
+        public: true

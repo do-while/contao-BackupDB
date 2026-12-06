@@ -29,10 +29,11 @@ class BackupSettings
     // Schlüssel => Standardwert, der Typ des Standardwerts bestimmt den Typ der Einstellung
     private const DEFAULTS = [
         'blacklist'         => '',
-        'zip'               => false,
-        'var'               => '',
+        'url_enabled'       => false,           // URL-Aufruf /BackupDB/autobackup erlaubt
+        'url_token'         => '',              // Zufallswert für den URL-Aufruf
         'sendmail'          => false,
         'attmail'           => false,
+        'zip_config'        => false,           // Konfigurationsdateien ins ZIP
         'cron'              => 'off',           // off | daily | weekly
         'cron_time'         => '03:00',         // HH:MM
         'cron_weekday'      => 1,               // 1 = Montag ... 7 = Sonntag
@@ -41,8 +42,6 @@ class BackupSettings
     // Schlüssel => Name in der localconfig.php bis Version 2.x
     private const LEGACY = [
         'blacklist'         => 'backupdb_blacklist',
-        'zip'               => 'backupdb_zip',
-        'var'               => 'backupdb_var',
         'sendmail'          => 'backupdb_sendmail',
         'attmail'           => 'backupdb_attmail',
     ];
@@ -98,6 +97,11 @@ class BackupSettings
     public function save( array $values ): void
     {
         $data = $this->normalize( array_merge( $this->all( ), $values ) );
+
+        // Token beim Einschalten des URL-Aufrufs erzeugen, leerer Wert = neues Token
+        if( $data['url_enabled'] && $data['url_token'] === '' ) {
+            $data['url_token'] = bin2hex( random_bytes( 16 ) );
+        }
 
         $this->write( $data );
         $this->data = $data;

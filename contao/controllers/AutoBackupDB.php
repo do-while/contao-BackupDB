@@ -13,9 +13,8 @@ namespace Softleister\BackupDB;
 use Contao\Config;
 use Contao\CoreBundle\Doctrine\Backup\BackupManagerException;
 use Contao\Email;
-use Contao\Input;
-use Contao\Environment;
 use Softleister\BackupDB\BackupDbCommon;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 //-------------------------------------------------------------------
@@ -26,21 +25,31 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AutoBackupDb
 {
+    private const MIN_INTERVAL = 60;                                // Sekunden zwischen zwei Backups per URL
+
+
     //-------------------------
-    //  Backup ausführen
+    //  URL-Aufruf: nur wenn eingeschaltet, mit Token und Mindestabstand
     //-------------------------
-    public function run( )
+    public function run( Request $request ): Response
     {
         $settings = BackupDbCommon::getSettings( );
 
-        // Spamming-Schutz
-        if( $settings->get( 'var' ) !== '' ) {
-            if( Input::get( $settings->get( 'var' ) ) === null ) {
-                die( 'You cannot access this file directly!' );             // Variable nicht vorhanden => NULL
-            }                                                               // Variable leer            => ''
+        if( !$settings->get( 'url_enabled' ) || $settings->get( 'url_token' ) === '' ) {
+            return new Response( 'Not found', Response::HTTP_NOT_FOUND );
         }
 
-        return $this->execute( 'Saved            : by direct call from IP ' . Environment::get( 'ip' ) );
+        if( !hash_equals( (string)$settings->get( 'url_token' ), (string)$request->query->get( 'token', '' ) ) ) {
+            return new Response( 'Forbidden', Response::HTTP_FORBIDDEN );
+        }
+
+        $last = BackupDbCommon::getBackupService( )->getLastRunTime( 'cron' );
+
+        if( $last !== null && time( ) - $last < self::MIN_INTERVAL ) {
+            return new Response( 'Too many requests', Response::HTTP_TOO_MANY_REQUESTS, [ 'Retry-After' => (string)self::MIN_INTERVAL ] );
+        }
+
+        return $this->execute( 'Saved            : by direct call from IP ' . $request->getClientIp( ) );
     }
 
 
@@ -54,6 +63,13 @@ class AutoBackupDb
 
         @set_time_limit( 600 );
 
+        // Nie zwei Backups gleichzeitig (URL und Cron)
+        $lock = @fopen( dirname( $settings->getFile( ) ) . '/run.lock', 'c' );
+
+        if( $lock === false || !flock( $lock, LOCK_EX | LOCK_NB ) ) {
+            return new Response( 'A backup is already running', Response::HTTP_LOCKED );
+        }
+
         $result = 'Starting BackupDB ...<br>';
 
         try {
@@ -62,8 +78,34 @@ class AutoBackupDb
         catch( BackupManagerException $e ) {
             return new Response( $result . 'Backup failed: ' . htmlspecialchars( $e->getMessage( ) ) . '<br>', Response::HTTP_INTERNAL_SERVER_ERROR );
         }
+        finally {
+            flock( $lock, LOCK_UN );
+            fclose( $lock );
+        }
 
         $result .= 'End of Backup<br>';
+
+        //--- ZIP mit Zusatzdateien dauerhaft speichern ---
+        $zip     = BackupDbCommon::getBackupZip( );
+        $zipFile = null;
+
+        if( $settings->get( 'zip_config' ) ) {
+            if( $zip->getProblem( ) === null ) {
+                try {
+                    $zipFile = $zip->create( $service->getFilePath( $backup ), $zip->getConfigFiles( ), true );
+                    $result .= 'ZIP saved<br>';
+                }
+                catch( \Throwable $e ) {
+                    $result .= 'ZIP failed: ' . htmlspecialchars( $e->getMessage( ) ) . '<br>';
+                }
+            }
+            else {
+                $result .= 'No ZIP: ' . $zip->getProblem( ) . '<br>';
+            }
+        }
+
+        // Gespeicherte ZIPs ohne Backup löschen (Aufbewahrung regelt Contao)
+        $zip->cleanupArchives( array_map( static fn( $b ) => $b->getFilename( ), $service->listBackups( ) ) );
 
         //--- Mail-Benachrichtigung ---
         if( $settings->get( 'sendmail' ) ) {
@@ -75,11 +117,27 @@ class AutoBackupDb
             else {
                 $objEmail = new Email();
                 $objEmail->from    = $admin;
-                $objEmail->subject = 'AutoBackupDB ' . Environment::get('host');
+                $objEmail->subject = 'AutoBackupDB ' . BackupDbCommon::getSiteName( );
                 $objEmail->text    = BackupDbCommon::getHeaderInfo( false, $savedBy );
 
+                // Anhang nur als passwortgeschütztes ZIP, sonst Mail ohne Anhang
                 if( $settings->get( 'attmail' ) ) {
-                    $objEmail->attachFile( $service->getFilePath( $backup ), 'application/octet-stream' );
+                    $problem = $zip->getProblem( );
+
+                    if( $problem === null ) {
+                        try {
+                            $zipFile ??= $zip->create( $service->getFilePath( $backup ) );          // gespeichertes ZIP oder nur das Backup
+                            $objEmail->attachFile( $zipFile, 'application/zip' );
+                        }
+                        catch( \Throwable $e ) {
+                            $problem = 'zip-failed';
+                        }
+                    }
+
+                    if( $problem !== null ) {
+                        $objEmail->text .= "\r\n# NOTE: The backup is not attached (" . $problem . "). Set BACKUPDB_ZIP_PASSWORD to receive a password protected ZIP.\r\n";
+                        $result         .= 'No attachment: ' . $problem . '<br>';
+                    }
                 }
 
                 $result .= $objEmail->sendTo( $admin ) ? 'Mail sent<br>' : 'Mail could not be sent (see system log)<br>';

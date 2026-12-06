@@ -1,0 +1,17 @@
+services:
+    Softleister\BackupDbBundle\Controller\BackupDbController:
+        arguments:
+            - '@contao.framework'
+        tags: ['controller.service_arguments']
+
+    Softleister\BackupDbBundle\Service\BackupSettings:
+        arguments:
+            - '%kernel.project_dir%'
+        public: true
+
+    Softleister\BackupDbBundle\Service\BackupService:
+        arguments:
+            - '@contao.doctrine.backup_manager'
+            - '@Softleister\BackupDbBundle\Service\BackupSettings'
+            - '%kernel.project_dir%'
+        public: true

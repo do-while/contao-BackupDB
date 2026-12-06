@@ -11,13 +11,13 @@
 namespace Softleister\BackupDB;
 
 use Contao\Backend;
-use Contao\StringUtil;
-use Contao\Database;
 use Contao\Environment;
 use Contao\System;
 use Contao\CoreBundle\ContaoCoreBundle;
 use Composer\InstalledVersions;
 use Softleister\BackupDB\ComposerPackages;
+use Softleister\BackupDbBundle\Service\BackupService;
+use Softleister\BackupDbBundle\Service\BackupSettings;
 use DirectoryIterator;
 
 
@@ -104,223 +104,22 @@ class BackupDbCommon extends Backend
     }
 
 
+
     //------------------------------------------------
-    //  Erzeugt die Strukturdefinitionen
+    //  getSettings: Liefert die Einstellungen der Erweiterung
     //------------------------------------------------
-    public static function getFromDB( )
+    public static function getSettings( ): BackupSettings
     {
-        $result = [];
-        $objDB = Database::getInstance( );
-
-        $tables = $objDB->listTables( null, true );             // blnNoCache = true
-        if( empty($tables) ) {
-            return $result;
-        }
-
-        foreach( $tables as $table ) {
-            $keys = array();
-            $fields = $objDB->listFields( $table, true );       // blnNoCache = true
-
-            foreach( $fields as $field ) {
-                $name = $field['name'];
-                $field['name'] = '`' . $field['name'] . '`';
-
-                if( in_array(strtolower($field['type']), array('text', 'tinytext', 'mediumtext', 'longtext')) && isset($fields[$name]) ) {
-                    $keys[$name] = 'FULLTEXT ';
-                }
-
-                //--- Tabellenspalten definieren ---
-                if( $field['type'] != 'index' ) {
-                    unset($field['index']);
-
-                    // Field type
-                    if( isset($field['length']) && ($field['length'] != '') ) {
-                        $field['type'] .= '(' . $field['length'] . ((isset($field['precision']) && !empty($field['precision'])) ? ',' . $field['precision'] : '') . ')';
-
-                        unset( $field['length'] );
-                        unset( $field['precision'] );
-                    }
-
-                    // Variant collation
-                    if( !empty($field['collation']) && ($field['collation'] !== System::getContainer()->get('database_connection')->getParams()['defaultTableOptions']['collate']) ) {
-                        $field['collation'] = 'COLLATE ' . $field['collation'];
-                    }
-                    else {
-                        unset( $field['collation'] );
-                    }
-
-                    // Default values
-                    if( in_array(strtolower($field['type']), array('text', 'tinytext', 'mediumtext', 'longtext', 'blob', 'tinyblob', 'mediumblob', 'longblob')) || stristr($field['extra'], 'auto_increment') || ($field['default'] === null) || (strtolower($field['null']) == 'null') ) {
-                        unset( $field['default'] );
-                    }
-                    // Date/time constants (see #5089)
-                    else if( in_array(strtolower($field['default']), array('current_date', 'current_time', 'current_timestamp')) ) {
-                        $field['default'] = "default " . $field['default'];
-                    }
-                    // Everything else
-                    else {
-                        $field['default'] = "default '" . str_replace('\\', '\\\\', $field['default']) . "'";
-                    }
-
-                    unset( $field['origtype'] );
-                    $result[$table]['TABLE_FIELDS'][$name] = trim( implode( ' ', $field ) );
-                }
-
-                //--- Index-Einträge ---
-                if( isset($field['index']) && !empty($field['index_fields']) ) {
-                    $index_fields = '`' . implode( '`, `', $field['index_fields'] ) . '`';
-                    $index_fields = str_replace(array('(', ')`'), array('`(', ')'), $index_fields );
-
-                    switch( $field['index'] ) {
-                        case 'UNIQUE':  if( $name === 'PRIMARY' ) {
-                                            $result[$table]['TABLE_CREATE_DEFINITIONS'][$name] = 'PRIMARY KEY  ('.$index_fields.')';
-                                        }
-                                        else {
-                                            $result[$table]['TABLE_CREATE_DEFINITIONS'][$name] = 'UNIQUE KEY `'.$name.'` ('.$index_fields.')';
-                                        }
-                                        break;
-
-                        default:        $result[$table]['TABLE_CREATE_DEFINITIONS'][$name] = (isset($keys[$name]) ? $keys[$name] : '') . 'KEY `'.$name.'` ('.$index_fields.')';
-                                        break;
-                    }
-                    unset( $field['index_fields'] );
-                    unset( $field['index'] );
-                }
-            }
-        }
-
-        // Table status
-        $objStatus = $objDB->execute( 'SHOW TABLE STATUS' );
-        while( $zeile = $objStatus->fetchAssoc() ) {
-            $result[$zeile['Name']]['TABLE_OPTIONS'] = ' ENGINE=' . $zeile['Engine'] . ' DEFAULT CHARSET=' . substr($zeile['Collation'], 0, strpos($zeile['Collation'],"_"));
-
-            if( ($zeile['Engine'] === 'InnoDB') && ($zeile['Row_format'] === 'Dynamic') ) {
-                $result[$zeile['Name']]['TABLE_OPTIONS'] .= ' COLLATE=' . $zeile['Collation'] . ' ROW_FORMAT=DYNAMIC';
-            }
-
-            if( !empty($zeile['Auto_increment']) ) {
-                $result[$zeile['Name']]['TABLE_OPTIONS'] .= ' AUTO_INCREMENT=' . $zeile['Auto_increment'];
-            }
-        }
-
-        return $result;
-    }
-
-
-    //---------------------------------------
-    // Erzeut Struktur der Datentabelle
-    //---------------------------------------
-    public static function get_table_structure( $table, $tablespec )
-    {
-        if( !isset( $tablespec['TABLE_FIELDS'] ) || !is_array( $tablespec['TABLE_FIELDS'] ) ) {
-            return '';
-        }
-
-        $result = "\r\n"
-                . "#---------------------------------------------------------\r\n"
-                . "# Table structure for table '$table'\r\n"
-                . "#---------------------------------------------------------\r\n";
-
-        $result .= "CREATE TABLE `" . $table . "` (\n  " . implode(",\n  ", $tablespec['TABLE_FIELDS']) . (count($tablespec['TABLE_CREATE_DEFINITIONS'] ?? []) ? ',' : '') . "\n";
-
-        if( is_array( $tablespec['TABLE_CREATE_DEFINITIONS'] ) ) {                     // Bugfix 29.3.2009 Softleister
-            $result .= "  " . implode( ",\n  ", $tablespec['TABLE_CREATE_DEFINITIONS'] ) . "\n";
-        }
-        $result .= ")" . $tablespec['TABLE_OPTIONS'] . ";\r\n\r\n";
-
-        return $result;
+        return System::getContainer( )->get( BackupSettings::class );
     }
 
 
     //------------------------------------------------
-    //  Erzeut INSERT-Zeilen mit den Datenbankdaten
+    //  getBackupService: Liefert den Service zum Erstellen der Backups
     //------------------------------------------------
-    public static function get_table_content( $table, $datei=NULL )
+    public static function getBackupService( ): BackupService
     {
-        $objDB = Database::getInstance();
-
-        $objData = $objDB->execute( "SELECT * FROM $table" );
-
-        $fields = $objDB->listFields( $table );                  // Liste der Felder lesen
-        $fieldlist = '';
-
-        $noentries = $objData->numRows ? '' : ' - no entries';
-        if( $datei === null ) {
-            echo "\r\n"
-               . "#\r\n"
-               . "# Dumping data for table '$table'" . $noentries . "\r\n"
-               . "#\r\n\r\n";
-        }
-        else {
-            $datei->write( "\r\n"
-                         . "#\r\n"
-                         . "# Dumping data for table '$table'" . $noentries . "\r\n"
-                         . "#\r\n\r\n" );
-        }
-
-        while( $row = $objData->fetchRow() ) {
-            $insert_data = 'INSERT INTO `' . $table . '`' . $fieldlist . ' VALUES (';
-            $i = 0;                         // Fields[0]['type']
-            foreach( $row as $field_data ) {
-                if( !isset( $field_data ) ) {
-                    $insert_data .= " NULL,";
-                }
-                else if( $field_data !== '' ) {
-                    switch( strtolower($fields[$i]['type']) ) {
-                        case 'blob':
-                        case 'binary':
-                        case 'varbinary':
-                        case 'tinyblob':
-                        case 'mediumblob':
-                        case 'longblob':    $insert_data .= " 0x";      // Auftackt für HEX-Darstellung
-                                            $insert_data .= bin2hex($field_data);
-                                            $insert_data .= ",";        // Abschuß
-                                            break;
-
-                        case 'smallint':
-                        case 'int':         $insert_data .= " $field_data,";
-                                            break;
-
-                        case 'text':
-                        case 'mediumtext':  if( (strpos( $field_data, "'" ) !== false) || (strpos( $field_data, '\\' ) !== false) ) {  // ist im Text ein Hochkomma vorhanden, wird der Text in HEX-Darstellung gesichert
-                                                $insert_data .= " 0x" . bin2hex($field_data) . ",";
-                                                break;
-                                            }
-                                            // else: weiter mit default
-
-                        default:            $insert_data .= " '" . str_replace( array("\\", "'", "\r", "\n"), array("\\\\", "\\'", "\\r", "\\n"), $field_data )."',";
-                                            break;
-                    }
-                }
-                else
-                    $insert_data .= " '',";
-
-                $i++;                               // Next Field
-            }
-            $insert_data = trim( $insert_data, ',' );
-            $insert_data .= " )";
-            if( $datei === null ) {
-                echo "$insert_data;\r\n";           // Zeile ausgeben
-            }
-            else {
-                $datei->write( "$insert_data;\r\n" );
-            }
-        }
-    }
-
-
-    //------------------------------------------------
-    //  get_blacklist: Liefert die eingestellte Blacklist zurück
-    //------------------------------------------------
-    public static function get_blacklist( )
-    {
-        $arrBlacklist = array();                // Default: alle Datentabellen werden gesichert
-
-        if( isset( $GLOBALS['TL_CONFIG']['backupdb_blacklist'] ) && !empty(trim($GLOBALS['TL_CONFIG']['backupdb_blacklist'])) ) {
-            $arrBlacklist = StringUtil::trimsplit(',', strtolower($GLOBALS['TL_CONFIG']['backupdb_blacklist']));
-        }
-
-        return $arrBlacklist;
+        return System::getContainer( )->get( BackupService::class );
     }
 
 

@@ -1,3 +1,0 @@
-backupdb_autobackup:
-    resource: "@SoftleisterBackupDbBundle/Controller"
-    type: attribute

@@ -8,10 +8,6 @@
  * @see	       https://github.com/do-while/contao-BackupDB
  */
 
-define('BACKUPDB_RUN_LAST',  'RunBackupDB.last');
-define('BACKUPDB_CRON_LAST', 'AutoBackupDB.last');
-
-
 /**
  * -------------------------------------------------------------------------
  * BACK END MODULES

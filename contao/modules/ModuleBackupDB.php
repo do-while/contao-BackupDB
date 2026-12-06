@@ -17,7 +17,6 @@ use Contao\BackendModule;
 use Contao\System;
 use Contao\Input;
 use Contao\Environment;
-use Contao\Config;
 use Contao\Database;
 use Composer\InstalledVersions;
 
@@ -40,13 +39,11 @@ class ModuleBackupDB extends BackendModule
     protected function compile()
     {
         System::loadLanguageFile('tl_backupdb');
-        $rootDir      = System::getContainer()->getParameter('kernel.project_dir');
-        $refererId    = System::getContainer()->get('request_stack')->getCurrentRequest()->get('_contao_referer_id');
+        $refererId    = System::getContainer()->get('request_stack')->getCurrentRequest()->attributes->get('_contao_referer_id');
         $requestToken = System::getContainer()->get('contao.csrf.token_manager')->getDefaultTokenValue();
 
         switch( Input::get('act') ) {
-            case 'backup':          BackupDbRun::run( );
-                                    die( );               // Beenden, da Download rausgegangen ist
+            case 'backup':          BackupDbRun::run( );          // sendet den Download und beendet den Aufruf
         }
 
         $this->Template->settingslink = $settingslink = 'contao?do=settings&amp;ref=' . $refererId;
@@ -54,7 +51,8 @@ class ModuleBackupDB extends BackendModule
         $this->Template->backuplink   = 'contao?do=BackupDB&amp;act=backup&amp;rt=' . $requestToken . '&amp;ref=' . $refererId;
 
         $this->Template->database = System::getContainer()->get('database_connection')->getParams()['dbname'];
-        $autoinfo = Environment::get('url') . '/BackupDB/autobackup' . (empty(Config::get('backupdb_var')) ? '' : '?' . Config::get('backupdb_var'));
+        $var      = BackupDbCommon::getSettings( )->get( 'var' );
+        $autoinfo = Environment::get('url') . '/BackupDB/autobackup' . ($var === '' ? '' : '?' . $var);
         $this->Template->texte    = array(
                                         'download'      => $GLOBALS['TL_LANG']['tl_backupdb']['download'],
                                         'startdownload' => $GLOBALS['TL_LANG']['tl_backupdb']['startdownload'],
@@ -81,9 +79,9 @@ class ModuleBackupDB extends BackendModule
         }
 
         //--- Letzte Backups ---
-        $pfad = $rootDir . '/' . System::getContainer()->getParameter('contao.upload_path') . '/AutoBackupDB/';
-        $this->Template->lastrun = file_exists( $pfad . BACKUPDB_RUN_LAST ) ? file_get_contents( $pfad . BACKUPDB_RUN_LAST ) : '--.--.---- --:--';
-        $this->Template->lastcron = file_exists( $pfad . BACKUPDB_CRON_LAST ) ? file_get_contents( $pfad . BACKUPDB_CRON_LAST ) : '--.--.---- --:--';
+        $service = BackupDbCommon::getBackupService( );
+        $this->Template->lastrun  = $service->getLastRun( 'run' );
+        $this->Template->lastcron = $service->getLastRun( 'cron' );
 
         //--- Footer ---
         $this->Template->backupdb_icons = 'Icons from <a href="https://icons8.com" target="_blank">Icons8</a> (<a href="https://creativecommons.org/licenses/by-nd/3.0/" target="_blank">CC BY-ND 3.0</a>)';

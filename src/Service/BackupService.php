@@ -13,7 +13,10 @@ namespace Softleister\BackupDbBundle\Service;
 use Contao\Config;
 use Contao\CoreBundle\Doctrine\Backup\Backup;
 use Contao\CoreBundle\Doctrine\Backup\BackupManager;
+use Contao\CoreBundle\Doctrine\Backup\BackupManagerException;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 
 /**
@@ -58,11 +61,54 @@ class BackupService
 
 
     //-------------------------
+    //  Alle vorhandenen Backups, neuestes zuerst
+    //-------------------------
+    public function listBackups( ): array
+    {
+        return $this->manager->listBackups( );
+    }
+
+
+    //-------------------------
+    //  Vorhandenes Backup anhand des Dateinamens, sonst null
+    //-------------------------
+    public function getBackup( string $name ): ?Backup
+    {
+        try {
+            return $this->manager->getBackupByName( $name );
+        }
+        catch( BackupManagerException ) {
+            return null;                                                // ungültiger Dateiname
+        }
+    }
+
+
+    //-------------------------
     //  Inhalt des Backups lesen (.sql.gz)
     //-------------------------
     public function readStream( Backup $backup )
     {
         return $this->manager->readStream( $backup );
+    }
+
+
+    //-------------------------
+    //  Antwort für den Download einer Backupdatei
+    //-------------------------
+    public function createDownloadResponse( Backup $backup ): StreamedResponse
+    {
+        $stream   = $this->readStream( $backup );
+        $response = new StreamedResponse( static function( ) use ( $stream ): void
+                                          {
+                                              fpassthru( $stream );
+                                              fclose( $stream );
+                                          } );
+
+        $response->headers->set( 'Content-Type', 'application/gzip' );
+        $response->headers->set( 'Content-Disposition', HeaderUtils::makeDisposition( HeaderUtils::DISPOSITION_ATTACHMENT, $backup->getFilename( ) ) );
+        $response->headers->set( 'Cache-Control', 'private, no-store' );
+
+        return $response;
     }
 
 
@@ -98,6 +144,37 @@ class BackupService
         }
 
         @file_put_contents( $file, date( Config::get( 'datimFormat' ) ?: 'd.m.Y H:i' ) );
+        @file_put_contents( $file . '.time', (string)time( ) );
+    }
+
+
+    //-------------------------
+    //  Zeitpunkt des letzten Backups als Unix-Zeitstempel, null = noch nie
+    //-------------------------
+    public function getLastRunTime( string $type ): ?int
+    {
+        $file = $this->getLastFile( $type ) . '.time';
+
+        return is_file( $file ) ? (int)file_get_contents( $file ) : null;
+    }
+
+
+    //-------------------------
+    //  Letzter Startversuch des Cron-Jobs (verhindert Dauerschleifen bei Fehlern)
+    //-------------------------
+    public function setLastAttempt( ): bool
+    {
+        $file = dirname( $this->settings->getFile( ) ) . '/AutoBackupDB.attempt';
+
+        return @file_put_contents( $file, (string)time( ) ) !== false;
+    }
+
+
+    public function getLastAttempt( ): ?int
+    {
+        $file = dirname( $this->settings->getFile( ) ) . '/AutoBackupDB.attempt';
+
+        return is_file( $file ) ? (int)file_get_contents( $file ) : null;
     }
 
 

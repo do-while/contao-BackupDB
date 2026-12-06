@@ -1,0 +1,152 @@
+{% trans_default_domain 'contao_tl_backupdb' %}
+{% extends '@Contao/be_main.html.twig' %}
+
+{% block main_content %}
+<style>
+    .backupdb .tl_tbox > p { padding-left: 18px; }
+    .backupdb h2.sub_headline ~ h2.sub_headline { margin-top: 36px; }
+    .backupdb .backupdb-create .tl_tbox { padding-bottom: 0; }
+    .backupdb .cron-weekday { display: none; }
+    .backupdb fieldset:has(#ctrl_cron option[value="weekly"]:checked) .cron-weekday { display: block; }
+    .backupdb .tl_checkbox_single_container { padding-top: 6px; }
+    .backupdb .tl_checkbox_single_container input { margin-right: 8px; }
+    .backupdb .backupdb-list { padding-left: 18px; }
+    .backupdb .tl_submit.backupdb-primary { background: var(--orange, #f47c00); border-color: var(--orange, #f47c00); color: #fff; display: inline-flex; align-items: center; gap: 14px; height: auto; min-height: 0; line-height: 1.2; padding: 10px 22px; font-size: 1.15em; }
+    .backupdb .tl_submit.backupdb-primary img { width: 64px; height: 64px; filter: brightness(0) invert(1); }
+</style>
+<div class="backupdb">
+
+    {% for message in confirm %}
+        <p class="tl_confirm">{{ message }}</p>
+    {% endfor %}
+
+    {# --- Backup erstellen --- #}
+    <h2 class="sub_headline">{{ 'tl_backupdb.download'|trans }}</h2>
+
+    <form class="tl_form backupdb-create" method="post" data-turbo="false">
+        <div class="tl_formbody_edit">
+            <input type="hidden" name="FORM_SUBMIT" value="backupdb_create">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+            <div class="tl_tbox">
+                <p>{{ 'tl_backupdb.database'|trans }}: <strong>{{ database }}</strong></p>
+                <p>{{ 'tl_backupdb.backupdesc'|trans }}</p>
+                <p>{{ 'tl_backupdb.backuplast'|trans }}: <strong>{{ lastrun }}</strong></p>
+            </div>
+        </div>
+        <div class="tl_submit_container">
+            <button type="submit" class="tl_submit backupdb-primary"><img src="{{ asset('bundles/softleisterbackupdb/iconBackup.svg') }}" alt="">{{ 'tl_backupdb.create'|trans }}</button>
+        </div>
+    </form>
+
+    {# --- Vorhandene Backups --- #}
+    <h2 class="sub_headline">{{ 'tl_backupdb.listhead'|trans }} <small style="font-weight:normal;font-size:.7em">{{ 'tl_backupdb.listnote'|trans }}</small></h2>
+
+    {% if backups is empty %}
+        <p class="tl_info">{{ 'tl_backupdb.listempty'|trans }}</p>
+    {% else %}
+        <form class="tl_form" method="post" data-turbo="false">
+            <div class="tl_formbody_edit backupdb-list">
+                <input type="hidden" name="FORM_SUBMIT" value="backupdb_download">
+                <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                <table class="with-border with-padding">
+                    <thead>
+                    <tr>
+                        <th>{{ 'tl_backupdb.colname'|trans }}</th>
+                        <th>{{ 'tl_backupdb.coldate'|trans }}</th>
+                        <th>{{ 'tl_backupdb.colsize'|trans }}</th>
+                        <th></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    {% for backup in backups %}
+                        <tr class="hover-row">
+                            <td class="nw">{{ backup.name }}</td>
+                            <td class="nw">{{ backup.date }}</td>
+                            <td class="nw">{{ backup.size }}</td>
+                            <td><button type="submit" name="backup" value="{{ backup.name }}" class="tl_submit">{{ 'tl_backupdb.listdownload'|trans }}</button></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                <p class="tl_help tl_tip">{{ 'tl_backupdb.listhint'|trans }}</p>
+            </div>
+        </form>
+    {% endif %}
+
+    {# --- AutoBackup --- #}
+    <h2 class="sub_headline">{{ 'tl_backupdb.autohead'|trans }}</h2>
+
+    {% if nocron %}
+        <p class="tl_error">{{ 'tl_backupdb.nocron'|trans }}</p>
+    {% endif %}
+
+    <div class="tl_tbox">
+        <p>{{ 'tl_backupdb.autoinfo'|trans }}: <strong><a href="{{ autourl }}" target="_blank" rel="noopener">{{ autourl }}</a></strong></p>
+        <p>{{ 'tl_backupdb.cronlast'|trans }}: <strong>{{ lastcron }}</strong></p>
+    </div>
+
+    {# --- Einstellungen --- #}
+    <form class="tl_form" method="post">
+        <div class="tl_formbody_edit">
+            <input type="hidden" name="FORM_SUBMIT" value="backupdb_settings">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+            <fieldset id="pal_settings" class="tl_box collapsible{{ settingsopen ? '' : ' collapsed' }}" data-controller="contao--toggle-fieldset" data-contao--toggle-fieldset-id-value="settings" data-contao--toggle-fieldset-table-value="tl_backupdb" data-contao--toggle-fieldset-collapsed-class="collapsed">
+                <legend>
+                    <button type="button" data-action="contao--toggle-fieldset#toggle">{{ 'tl_backupdb.settingshead'|trans }}</button>
+                </legend>
+                <div class="widget-group">
+                <div class="widget w25">
+                    <h3><label for="ctrl_cron">{{ 'tl_backupdb.cron_label'|trans }}</label></h3>
+                    <select name="cron" id="ctrl_cron" class="tl_select">
+                        {% for mode in ['off', 'daily', 'weekly'] %}
+                            <option value="{{ mode }}"{{ settings.cron == mode ? ' selected' : '' }}>{{ ('tl_backupdb.cron_' ~ mode)|trans }}</option>
+                        {% endfor %}
+                    </select>
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.cron_help'|trans }}</p>
+                </div>
+                <div class="widget w25">
+                    <h3><label for="ctrl_cron_time">{{ 'tl_backupdb.cron_time_label'|trans }}</label></h3>
+                    <input type="time" name="cron_time" id="ctrl_cron_time" class="tl_text" value="{{ settings.cron_time }}">
+                </div>
+                <div class="widget w25 cron-weekday">
+                    <h3><label for="ctrl_cron_weekday">{{ 'tl_backupdb.cron_weekday_label'|trans }}</label></h3>
+                    <select name="cron_weekday" id="ctrl_cron_weekday" class="tl_select">
+                        {% for day in 1..7 %}
+                            <option value="{{ day }}"{{ settings.cron_weekday == day ? ' selected' : '' }}>{{ ('tl_backupdb.weekday_' ~ day)|trans }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="widget long clr">
+                    <h3><label for="ctrl_blacklist">{{ 'tl_backupdb.blacklist_label'|trans }}</label></h3>
+                    <input type="text" name="blacklist" id="ctrl_blacklist" class="tl_text" value="{{ settings.blacklist }}">
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.blacklist_help'|trans|raw }}</p>
+                </div>
+                <div class="widget w50 clr">
+                    <h3><label for="ctrl_var">{{ 'tl_backupdb.var_label'|trans }}</label></h3>
+                    <input type="text" name="var" id="ctrl_var" class="tl_text" maxlength="128" value="{{ settings.var }}">
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.var_help'|trans }}</p>
+                </div>
+                <div class="widget w50 clr">
+                    <div class="tl_checkbox_single_container">
+                        <input type="checkbox" name="sendmail" id="ctrl_sendmail" class="tl_checkbox" value="1"{{ settings.sendmail ? ' checked' : '' }}>
+                        <label for="ctrl_sendmail">{{ 'tl_backupdb.sendmail_label'|trans }}</label>
+                    </div>
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.sendmail_help'|trans }}</p>
+                </div>
+                <div class="widget w50">
+                    <div class="tl_checkbox_single_container">
+                        <input type="checkbox" name="attmail" id="ctrl_attmail" class="tl_checkbox" value="1"{{ settings.attmail ? ' checked' : '' }}>
+                        <label for="ctrl_attmail">{{ 'tl_backupdb.attmail_label'|trans }}</label>
+                    </div>
+                    <p class="tl_help tl_tip" data-contao--tooltips-target="content">{{ 'tl_backupdb.attmail_help'|trans }}</p>
+                </div>
+            </div>
+            </fieldset>
+        </div>
+        <div class="tl_submit_container">
+            <button type="submit" class="tl_submit">{{ 'tl_backupdb.save'|trans }}</button>
+        </div>
+    </form>
+
+</div>
+{% endblock %}

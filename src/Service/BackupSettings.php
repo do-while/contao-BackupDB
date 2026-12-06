@@ -33,6 +33,9 @@ class BackupSettings
         'var'               => '',
         'sendmail'          => false,
         'attmail'           => false,
+        'cron'              => 'off',           // off | daily | weekly
+        'cron_time'         => '03:00',         // HH:MM
+        'cron_weekday'      => 1,               // 1 = Montag ... 7 = Sonntag
     ];
 
     // Schlüssel => Name in der localconfig.php bis Version 2.x
@@ -109,7 +112,13 @@ class BackupSettings
         $file = $this->getFile( );
 
         if( is_file( $file ) ) {
-            $json = json_decode( (string)file_get_contents( $file ), true );
+            $content = is_readable( $file ) ? @file_get_contents( $file ) : false;
+
+            if( $content === false ) {
+                throw new RuntimeException( 'Cannot read ' . $file . ' (permission denied). Run the cron job with the same user as the web server.' );
+            }
+
+            $json = json_decode( $content, true );
 
             return $this->normalize( is_array( $json ) ? $json : [ ] );
         }
@@ -161,6 +170,21 @@ class BackupSettings
         foreach( self::DEFAULTS as $key => $default ) {
             $value = $input[$key] ?? $default;
 
+            if( $key === 'cron' ) {
+                $result[$key] = in_array( $value, [ 'off', 'daily', 'weekly' ], true ) ? $value : $default;
+                continue;
+            }
+
+            if( $key === 'cron_time' ) {
+                $result[$key] = preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', (string)$value ) ? (string)$value : $default;
+                continue;
+            }
+
+            if( $key === 'cron_weekday' ) {
+                $result[$key] = min( 7, max( 1, (int)$value ) );
+                continue;
+            }
+
             $result[$key] = match( true ) {
                 is_bool( $default ) => filter_var( $value, FILTER_VALIDATE_BOOLEAN ),
                 is_int( $default )  => max( 1, (int)$value ),
@@ -187,7 +211,7 @@ class BackupSettings
         $tmp  = $file . '.' . bin2hex( random_bytes( 4 ) ) . '.tmp';
         $json = json_encode( $data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
 
-        if( (@file_put_contents( $tmp, $json . "\n", LOCK_EX ) === false) || !@chmod( $tmp, 0600 ) || !@rename( $tmp, $file ) ) {
+        if( (@file_put_contents( $tmp, $json . "\n", LOCK_EX ) === false) || !@chmod( $tmp, 0644 ) || !@rename( $tmp, $file ) ) {
             @unlink( $tmp );
             throw new RuntimeException( 'Cannot write ' . $file );
         }

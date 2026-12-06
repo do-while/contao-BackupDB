@@ -4,6 +4,18 @@ services:
             - '@contao.framework'
         tags: ['controller.service_arguments']
 
+    Softleister\BackupDbBundle\Controller\Backend\BackupDbBackendController:
+        autowire: true
+        autoconfigure: true
+
+    Softleister\BackupDbBundle\Cron\BackupCronJob:
+        autowire: true
+        autoconfigure: true
+
+    Softleister\BackupDbBundle\EventListener\BackendMenuListener:
+        autowire: true
+        autoconfigure: true
+
     Softleister\BackupDbBundle\Service\BackupSettings:
         arguments:
             - '%kernel.project_dir%'

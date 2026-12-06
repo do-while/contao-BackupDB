@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright  Softleister 2007-2024
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  * @package    BackupDB - Database backup
  * @license    LGPL
@@ -24,7 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
 //-------------------------------------------------------------------
 // AutoBackupDB.php Backup Contao-Datenbank mittels Cron-Job
 //
-// Copyright (c) 2007-2021 by Softleister
+// Copyright (c) 2007-2026 by Softleister
 //-------------------------------------------------------------------
 
 class AutoBackupDb

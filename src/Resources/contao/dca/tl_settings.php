@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright  Softleister 2007-2024
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  * @package    BackupDB - Database backup
  * @license    LGPL
@@ -12,25 +12,11 @@
 /**
  * System configuration
  */
-$GLOBALS['TL_DCA']['tl_settings']['fields']['backupdb_saveddb'] = array
-    (
-        'label'                   => &$GLOBALS['TL_LANG']['tl_settings']['backupdb_saveddb'],
-        'inputType'               => 'text',
-        'eval'                    => array('tl_class'=>'w50')
-    );
-
 $GLOBALS['TL_DCA']['tl_settings']['fields']['AutoBackupCount'] = array
     (
         'label'                   => &$GLOBALS['TL_LANG']['tl_settings']['AutoBackupCount'],
         'inputType'               => 'text',
         'eval'                    => array('rgxp'=>'digit', 'nospace'=>true, 'tl_class'=>'w50')
-    );
-
-$GLOBALS['TL_DCA']['tl_settings']['fields']['WsTemplatePath'] = array
-    (
-        'label'                   => &$GLOBALS['TL_LANG']['tl_settings']['WsTemplatePath'],
-        'inputType'               => 'text',
-        'eval'                    => array('nospace'=>'true', 'trailingSlash'=>false, 'tl_class'=>'w50')
     );
 
 $GLOBALS['TL_DCA']['tl_settings']['fields']['backupdb_blacklist'] = array
@@ -72,4 +58,4 @@ $GLOBALS['TL_DCA']['tl_settings']['fields']['backupdb_var'] = array
 /**
  * Modify palette
  */
-$GLOBALS['TL_DCA']['tl_settings']['palettes']['default'] .= ';{backupdb_legend:hide},backupdb_blacklist,backupdb_saveddb,WsTemplatePath,backupdb_zip,backupdb_var,AutoBackupCount,backupdb_sendmail,backupdb_attmail';
+$GLOBALS['TL_DCA']['tl_settings']['palettes']['default'] .= ';{backupdb_legend:hide},backupdb_blacklist,backupdb_zip,backupdb_var,AutoBackupCount,backupdb_sendmail,backupdb_attmail';

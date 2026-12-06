@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright  Softleister 2007-2024
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  * @package    BackupDB - Database backup
  * @license    LGPL

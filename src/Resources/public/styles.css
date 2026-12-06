@@ -11,9 +11,6 @@
 .db_section h2 {
     margin-bottom:2px;
 }
-.db_section.results h2 {
-    margin-bottom:10px;
-}
 .db_section p {
     line-height:1.2;
 }
@@ -32,10 +29,6 @@
 }
 .db_section a:hover {
     text-decoration:underline;
-}
-.db_section span.indent {
-    width:64px;
-    display:inline-block;
 }
 .db_section .warning {
     color:#c91818;
@@ -86,31 +79,4 @@
 .db_footer .db_version {
     font-weight:bold;
     float:right;
-}
-.db_table,
-.db_entries {
-    padding-top:4px;
-    padding-bottom:4px;
-}
-.db_table {
-    display:inline-block;
-    width:240px;
-    padding-left:10px;
-}
-.db_entries {
-    display:inline-block;
-    width:120px;
-    color:#999;
-}
-.db_table.even,
-.db_entries.even {
-    background-color:#f4f4f4;
-}
-.makeWsTemplate .db_footer {
-    margin-bottom:40px;
-    height:30px;
-    padding:5px 20px;
-}
-.makeWsTemplate .db_footer a {
-    text-decoration:none;
 }

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright  Softleister 2007-2024
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  * @package    BackupDB - Database backup
  * @license    LGPL
@@ -16,9 +16,7 @@ namespace Softleister\BackupDB;
 use Contao\BackendModule;
 use Contao\System;
 use Contao\Input;
-use Contao\BackendTemplate;
 use Contao\Environment;
-use Contao\StringUtil;
 use Contao\Config;
 use Contao\Database;
 use Composer\InstalledVersions;
@@ -49,37 +47,11 @@ class ModuleBackupDB extends BackendModule
         switch( Input::get('act') ) {
             case 'backup':          BackupDbRun::run( );
                                     die( );               // Beenden, da Download rausgegangen ist
-
-            case 'webtemplate':     $objTemplate = new BackendTemplate('be_backupdb_wstpl');
-                                    $this->Template = $objTemplate;
-                                    $this->Template->arrResults = BackupWsTemplate::run( );
-                                    $this->Template->back = 'contao?do=BackupDB&ref' . $refererId;
-                                    $this->Template->backupdb_version = 'BackupDB Version ' . InstalledVersions::getPrettyVersion('do-while/contao-backupdb-bundle');
-                                    return;
         }
 
-        //--- Zielverzeichnis für Website-Templates ---
-        $zielVerz = 'templates';
-        if( isset( $GLOBALS['BACKUPDB']['WsTemplatePath'] ) && is_dir( $rootDir . '/' . trim($GLOBALS['BACKUPDB']['WsTemplatePath'], '/') ) ) {
-            $zielVerz = trim($GLOBALS['BACKUPDB']['WsTemplatePath'], '/');
-        }
-        if( isset( $GLOBALS['TL_CONFIG']['WsTemplatePath'] ) && is_dir( $rootDir . '/' . trim($GLOBALS['TL_CONFIG']['WsTemplatePath'], '/') ) && !empty(trim($GLOBALS['TL_CONFIG']['WsTemplatePath'])) ) {
-            $zielVerz = trim($GLOBALS['TL_CONFIG']['WsTemplatePath'], '/');
-        }
-
-        $filename = Environment::get('host');                                                                   // Dateiname = Domainname
-        if( isset($GLOBALS['TL_CONFIG']['websiteTitle']) ) $filename = $GLOBALS['TL_CONFIG']['websiteTitle'];   // IF( Exiat WbsiteTitle ) Dateiname für Template-Dateien
-        $filename = StringUtil::generateAlias( $filename );                                                     // Dateiname = Alias für Template-Dateien
-
-        $this->Template->ws_template_sqlfile = $zielVerz.'/' . $filename . '.sql';
-        $this->Template->ws_template_txtfile = $zielVerz.'/' . $filename . '.txt';
-        $this->Template->ws_template_strfile = $zielVerz.'/' . $filename . '.structure';
-
-
-        $this->Template->settingslink    = $settingslink = 'contao?do=settings&amp;ref=' . $refererId;
-        $this->Template->cronlink        = $cronlink     = 'contao?do=cron&amp;ref=' . $refererId;
-        $this->Template->backuplink      = 'contao?do=BackupDB&amp;act=backup&amp;rt=' . $requestToken . '&amp;ref=' . $refererId;
-        $this->Template->webtemplatelink = 'contao?do=BackupDB&amp;act=webtemplate&amp;rt=' . $requestToken . '&amp;ref=' . $refererId;
+        $this->Template->settingslink = $settingslink = 'contao?do=settings&amp;ref=' . $refererId;
+        $this->Template->cronlink     = $cronlink     = 'contao?do=cron&amp;ref=' . $refererId;
+        $this->Template->backuplink   = 'contao?do=BackupDB&amp;act=backup&amp;rt=' . $requestToken . '&amp;ref=' . $refererId;
 
         $this->Template->database = System::getContainer()->get('database_connection')->getParams()['dbname'];
         $autoinfo = Environment::get('url') . '/BackupDB/autobackup' . (empty(Config::get('backupdb_var')) ? '' : '?' . Config::get('backupdb_var'));
@@ -95,13 +67,7 @@ class ModuleBackupDB extends BackendModule
                                         'autoinfo'      => $GLOBALS['TL_LANG']['tl_backupdb']['autoinfo'] . ': <strong><a href="' . $autoinfo . '" target="_blank">' . $autoinfo . '</a></strong>',
                                         'croninfo'      => $GLOBALS['TL_LANG']['tl_backupdb']['croninfo'],
                                         'cronsetup'     => sprintf( $GLOBALS['TL_LANG']['tl_backupdb']['cronsetup'], $cronlink ),
-                                        'cronlast'      => $GLOBALS['TL_LANG']['tl_backupdb']['cronlast'] . ': ',
-
-                                        'maketpl'       => $GLOBALS['TL_LANG']['tl_backupdb']['maketpl'],
-                                        'tpldesc'       => $GLOBALS['TL_LANG']['tl_backupdb']['tpldesc'],
-                                        'tplfiles'      => $GLOBALS['TL_LANG']['tl_backupdb']['tplfiles'] . ':',
-                                        'tplnobackup'   => $GLOBALS['TL_LANG']['tl_backupdb']['tplnobackup'],
-                                        'tplwarning'    => $GLOBALS['TL_LANG']['tl_backupdb']['tplwarning']
+                                        'cronlast'      => $GLOBALS['TL_LANG']['tl_backupdb']['cronlast'] . ': '
                                     );
 
         //--- CRON Erweiterung einbeziehen, wenn vorhanden ---

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright  Softleister 2007-2024
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  * @package    BackupDB - Database backup
  * @license    LGPL
@@ -235,7 +235,7 @@ class BackupDbCommon extends Backend
     //------------------------------------------------
     //  Erzeut INSERT-Zeilen mit den Datenbankdaten
     //------------------------------------------------
-    public static function get_table_content( $table, $datei=NULL, $sitetemplate=false )
+    public static function get_table_content( $table, $datei=NULL )
     {
         $objDB = Database::getInstance();
 
@@ -243,18 +243,6 @@ class BackupDbCommon extends Backend
 
         $fields = $objDB->listFields( $table );                  // Liste der Felder lesen
         $fieldlist = '';
-        $arrEntry = array( );
-        if( $sitetemplate ) {
-            $fieldlist = ' (';
-            foreach( $fields as $field ) {
-                if( $field['type'] !== 'index' ) {
-                    $fieldlist .= '`' . $field['name'] . '`, ';
-                }
-            }
-            $fieldlist = substr( $fieldlist, 0, -2 ) . ')';         // letztes ", " abschneiden
-
-            $arrEntry = array( $table, $objData->numRows );
-        }
 
         $noentries = $objData->numRows ? '' : ' - no entries';
         if( $datei === null ) {
@@ -318,8 +306,6 @@ class BackupDbCommon extends Backend
                 $datei->write( "$insert_data;\r\n" );
             }
         }
-
-        return $arrEntry;
     }
 
 

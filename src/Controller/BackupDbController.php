@@ -1,7 +1,7 @@
 <?php
 
 /**
- * @copyright  Softleister 2007-2025
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  * @package    BackupDB - Database backup
  * @license    LGPL
@@ -12,13 +12,13 @@ namespace Softleister\BackupDbBundle\Controller;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
 
 
 /**
  * Handles the AutoBackup frontend routes.
  *
- * @copyright  Softleister 2007-2025
+ * @copyright  Softleister 2007-2026
  * @author     Softleister <info@softleister.de>
  *
  */

@@ -5,6 +5,10 @@
 Dieses Modul erweitert den Systembereich im Backend.
 
 
+für Contao 6 bitte Version **^3.0** eintragen<br>
+für Contao 5 bitte Version **^2.1** eintragen
+
+
 ___
 
 
